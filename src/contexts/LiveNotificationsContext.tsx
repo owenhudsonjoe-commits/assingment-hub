@@ -1,9 +1,10 @@
-import { createContext, useContext, useState, useEffect, ReactNode, useCallback } from "react";
+import { createContext, useContext, useState, useEffect, ReactNode, useCallback, useRef } from "react";
 
 // Celebratory sound for big withdrawals only
 const playCelebratorySound = () => {
   try {
-    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const audioContext = new AudioCtx();
     const frequencies = [523.25, 659.25, 783.99, 1046.50];
     
     frequencies.forEach((freq, index) => {
@@ -24,7 +25,7 @@ const playCelebratorySound = () => {
       oscillator.start(startTime);
       oscillator.stop(startTime + 0.6);
     });
-  } catch (error) {
+  } catch {
     console.log("Audio not available");
   }
 };
@@ -173,34 +174,32 @@ const LiveNotificationsContext = createContext<LiveNotificationsContextType | un
 export function LiveNotificationsProvider({ children }: { children: ReactNode }) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [allNotifications, setAllNotifications] = useState<Notification[]>([]);
-  const [counter, setCounter] = useState(0);
+  const nextIdRef = useRef(0);
+  const timeoutsRef = useRef<number[]>([]);
 
   const addNotification = useCallback((isBig: boolean = false) => {
-    setCounter((prev) => {
-      const newNotification = generateNotification(prev, isBig);
-      
-      // Add to popup notifications (max 3)
-      setNotifications((prevNotifs) => [newNotification, ...prevNotifs.slice(0, 2)]);
-      
-      // Add to all notifications history (max 50)
-      setAllNotifications((prevAll) => [newNotification, ...prevAll.slice(0, 49)]);
+    const newNotification = generateNotification(++nextIdRef.current, isBig);
 
-      if (newNotification.isBigAmount) {
-        playCelebratorySound();
-      }
+    // Add to popup notifications (max 3)
+    setNotifications((prevNotifs) => [newNotification, ...prevNotifs.slice(0, 2)]);
 
-      // Remove popup after timeout
-      setTimeout(() => {
-        setNotifications((prevNotifs) => prevNotifs.filter((n) => n.id !== newNotification.id));
-      }, newNotification.isBigAmount ? 12000 : 8000);
+    // Add to all notifications history (max 50)
+    setAllNotifications((prevAll) => [newNotification, ...prevAll.slice(0, 49)]);
 
-      return prev + 1;
-    });
+    if (newNotification.isBigAmount) {
+      playCelebratorySound();
+    }
+
+    // Remove popup after timeout
+    const timeoutId = window.setTimeout(() => {
+      setNotifications((prevNotifs) => prevNotifs.filter((n) => n.id !== newNotification.id));
+    }, newNotification.isBigAmount ? 12000 : 8000);
+    timeoutsRef.current.push(timeoutId);
   }, []);
 
   useEffect(() => {
-    // Generate initial history
-    const initialHistory = Array.from({ length: 10 }, (_, i) => generateNotification(i));
+    // Generate initial history with unique monotonic IDs
+    const initialHistory = Array.from({ length: 10 }, () => generateNotification(++nextIdRef.current));
     setAllNotifications(initialHistory);
 
     // Show first notification
@@ -219,6 +218,8 @@ export function LiveNotificationsProvider({ children }: { children: ReactNode })
     return () => {
       clearInterval(regularInterval);
       clearInterval(bigInterval);
+      timeoutsRef.current.forEach((id) => clearTimeout(id));
+      timeoutsRef.current = [];
     };
   }, [addNotification]);
 

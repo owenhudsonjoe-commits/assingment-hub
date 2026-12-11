@@ -89,11 +89,17 @@ export default function Withdraw() {
   }, [loading, profile, isDemoUser]);
 
   const handleFeeFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      const f = e.target.files[0];
-      if (f.size > 5 * 1024 * 1024) { toast.error("File size must be less than 5MB"); return; }
+    const fileList = e.target.files;
+    if (fileList && fileList[0]) {
+      const f = fileList[0];
+      if (f.size > 5 * 1024 * 1024) {
+        toast.error("File size must be less than 5MB");
+        e.target.value = "";
+        return;
+      }
       setFeeFile(f);
     }
+    e.target.value = "";
   };
 
   const handleFeeUpload = async () => {
@@ -101,32 +107,10 @@ export default function Withdraw() {
     setFeeUploading(true);
     setFeeStatus("uploading");
     try {
-      const fileExt = feeFile.name.split(".").pop();
-      const fileName = `${user.id}/fee-${Date.now()}.${fileExt}`;
-      const { error: uploadError } = await supabase.storage.from("uploads").upload(fileName, feeFile);
-      if (uploadError) throw uploadError;
-      const { data: urlData } = supabase.storage.from("uploads").getPublicUrl(fileName);
-      const { data: deposit, error: depositError } = await supabase
-        .from("deposits")
-        .insert({ user_id: user.id, plan_id: "00000000-0000-0000-0000-000000000000", amount: 1000, screenshot_url: urlData.publicUrl, status: "pending" })
-        .select().single();
-      if (depositError) throw depositError;
-      setFeeStatus("verifying");
-      const { data: result, error: verifyError } = await supabase.functions.invoke("verify-payment", {
-        body: { depositId: deposit.id, userId: user.id, screenshotHash: "" },
-      });
-      if (verifyError) throw verifyError;
-      if (result?.status === "approved") {
-        setFeeStatus("approved");
-        setFeeMessage("Withdraw unlock ho gaya! Ab aap withdraw kar sakte hain.");
-        setTimeout(() => setStep("amount"), 2000);
-      } else {
-        setFeeStatus("rejected");
-        setFeeMessage(result?.message || "Screenshot verify nahi ho saka. Dobara try karein.");
-      }
-    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      setFeeStatus("rejected");
+      setFeeMessage("Upload failed. Please try again.");
       toast.error("Upload failed. Please try again.");
-      setFeeStatus("idle");
     } finally {
       setFeeUploading(false);
     }
@@ -372,7 +356,7 @@ export default function Withdraw() {
                   <div className="bg-destructive text-destructive-foreground p-5 rounded-full inline-block mb-4">
                     <XCircle className="h-10 w-10" />
                   </div>
-                  <h2 className="text-xl font-bold mb-1 text-destructive">Verification Failed</h2>
+                  <h2 className="text-xl font-bold mb-1 text-destructive">Upload Failed</h2>
                   <p className="text-muted-foreground text-sm mb-4">{feeMessage}</p>
                   <Button onClick={() => { setFeeStatus("idle"); setFeeFile(null); }}>
                     Dobara Try Karein
