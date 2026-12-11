@@ -29,6 +29,19 @@ interface Submission {
   created_at: string;
 }
 
+interface ScanDetails {
+  mistake_percent?: number;
+  deduction_amount?: number;
+  final_earning?: number;
+  accuracy_score?: number;
+  completeness_percent?: number;
+  quality_rating?: string;
+  grammar_errors?: number;
+  spelling_errors?: number;
+  mistakes_found?: string[];
+  summary?: string;
+}
+
 export default function AssignmentDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -44,7 +57,7 @@ export default function AssignmentDetail() {
   const [mistakePercent, setMistakePercent] = useState(0);
   const [deductionAmount, setDeductionAmount] = useState(0);
   const [finalEarning, setFinalEarning] = useState(0);
-  const [scanDetails, setScanDetails] = useState<any>(null);
+  const [scanDetails, setScanDetails] = useState<ScanDetails | null>(null);
   const [extending, setExtending] = useState(false);
   const [generatingNew, setGeneratingNew] = useState(false);
   const [newAssignmentId, setNewAssignmentId] = useState<string | null>(null);
@@ -108,10 +121,12 @@ export default function AssignmentDetail() {
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      setFiles(prev => [...prev, ...Array.from(e.target.files!)]);
-      e.target.value = "";
+    const fileList = e.target.files;
+    if (fileList && fileList.length > 0) {
+      const selectedFiles = Array.from(fileList);
+      setFiles(prev => [...prev, ...selectedFiles]);
     }
+    e.target.value = "";
   };
 
   const removeFile = (index: number) => {
@@ -238,7 +253,7 @@ export default function AssignmentDetail() {
       }, 1500);
 
       // Call real AI scanner
-      let scanData: any = null;
+      let scanData: ScanDetails | null = null;
       try {
         const { data, error } = await supabase.functions.invoke("scan-assignment", {
           body: {
@@ -486,16 +501,16 @@ export default function AssignmentDetail() {
                     className="cursor-pointer"
                   />
                   {files.length > 0 && (
-                    <div className="text-sm text-muted-foreground space-y-1">
-                      <p>{files.length} file(s) selected:</p>
+                    <div className="text-sm text-muted-foreground space-y-1.5 rounded-lg border border-border bg-muted/40 p-3">
+                      <p className="font-medium text-foreground">{files.length} file(s) selected:</p>
                       {files.map((f, i) => (
-                        <div key={i} className="ml-2 flex items-center gap-2">
-                          <span>• {f.name}</span>
-                          <button type="button" onClick={() => removeFile(i)} className="text-destructive text-xs underline">Remove</button>
+                        <div key={`${f.name}-${i}`} className="flex items-center justify-between gap-2 text-xs">
+                          <span className="truncate">• {f.name} ({(f.size / 1024).toFixed(1)} KB)</span>
+                          <button type="button" onClick={() => removeFile(i)} className="text-destructive underline shrink-0">Remove</button>
                         </div>
                       ))}
                       {files.length < 2 && (
-                        <p className="text-destructive font-medium">Please select at least 2 files.</p>
+                        <p className="text-destructive text-xs font-medium pt-1">Please select at least 2 files to submit.</p>
                       )}
                     </div>
                   )}
