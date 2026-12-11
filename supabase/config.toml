@@ -1,0 +1,7 @@
+project_id = "utsyvwfzvylmwmhetlwy"
+
+[functions.generate-assignment]
+verify_jwt = false
+
+[functions.verify-payment]
+verify_jwt = false

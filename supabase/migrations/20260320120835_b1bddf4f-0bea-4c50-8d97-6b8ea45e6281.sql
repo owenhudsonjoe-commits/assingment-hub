@@ -1,0 +1,1 @@
+UPDATE plans SET is_active = false WHERE id = 'c06a8f59-7330-4232-abea-d2497e5b31c0';
